@@ -11,10 +11,8 @@ if (process.env.SKIP_BUILD_GEO) {
   process.exit(0);
 }
 
-if (process.env.VERCEL && !process.env.BUILD_GEO) {
-  console.log('Vercel environment detected. Skipping geo setup.');
-  process.exit(0);
-}
+// Fork Jabar42: también en Vercel. El país sale de la IP del visitante cuando llega por un proxy (true-client-ip),
+// y para eso hace falta la base; sin ella /api/send respondía 500. SKIP_BUILD_GEO la sigue saltando.
 
 const db = 'GeoLite2-City';
 
