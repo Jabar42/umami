@@ -198,6 +198,11 @@ export default withNextIntl({
   },
   basePath,
   output: 'standalone',
+  // Fork Jabar42: la base de países (geo/, la baja scripts/build-geo.js) va con las funciones que la leen.
+  outputFileTracingIncludes: {
+    '/api/send': ['./geo/**/*'],
+    '/api/record': ['./geo/**/*'],
+  },
   typescript: {
     ignoreBuildErrors: true,
   },

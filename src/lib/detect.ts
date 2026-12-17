@@ -103,9 +103,16 @@ export async function getLocation(ip: string = '', headers: Headers, skipHeaders
   if (!globalThis[MAXMIND]) {
     const dir = path.join(process.cwd(), 'geo');
 
-    globalThis[MAXMIND] = await maxmind.open(
-      process.env.GEOLITE_DB_PATH || path.resolve(dir, 'GeoLite2-City.mmdb'),
-    );
+    try {
+      globalThis[MAXMIND] = await maxmind.open(
+        process.env.GEOLITE_DB_PATH || path.resolve(dir, 'GeoLite2-City.mmdb'),
+      );
+    } catch (e) {
+      // Fork Jabar42: sin la base, la visita se cuenta sin país en vez de fallar con 500.
+      // eslint-disable-next-line no-console
+      console.error(`GeoLite no disponible: ${e?.message ?? e}`);
+      return null;
+    }
   }
 
   const result = globalThis[MAXMIND]?.get(stripPort(ip));
@@ -123,10 +130,18 @@ export async function getLocation(ip: string = '', headers: Headers, skipHeaders
   }
 }
 
+/**
+ * Fork Jabar42: una visita que llega por un proxy (el sitio reenvía /api/send y pone la IP del visitante en
+ * true-client-ip) trae cabeceras de país del proxy, no del visitante: Vercel geolocaliza la IP del proxy. En ese caso
+ * el país sale de la IP del visitante (GeoLite), no de las cabeceras.
+ */
+export const PROXY_IP_HEADER = 'true-client-ip';
+
 export async function getClientInfo(request: Request, payload: Record<string, any>) {
   const userAgent = payload?.userAgent || request.headers.get('user-agent');
   const ip = payload?.ip || getIpAddress(request.headers);
-  const location = await getLocation(ip, request.headers, !!payload?.ip);
+  const viaProxy = !!request.headers.get(PROXY_IP_HEADER);
+  const location = await getLocation(ip, request.headers, !!payload?.ip || viaProxy);
   const country = safeDecodeURIComponent(location?.country);
   const region = safeDecodeURIComponent(location?.region);
   const city = safeDecodeURIComponent(location?.city);
